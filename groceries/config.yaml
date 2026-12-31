@@ -1,5 +1,5 @@
 name: Groceries
-version: "0.1.2"
+version: "0.1.3"
 slug: groceries
 url: https://github.com/joe68xi/home-assistant-apps
 description: Compare Woolworths, Coles and ALDI prices, split the shopping list by store, and track what's in the pantry by barcode.

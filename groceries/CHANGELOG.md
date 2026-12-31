@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Settings shows when the version you're running was installed, so you can see that automatic updates are working.
+
 ## 0.1.2
 
 - The version number shows beside each page title.
