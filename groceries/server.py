@@ -15,6 +15,7 @@ HA = os.environ.get("HA_URL", "http://supervisor/core/api")
 WG = os.environ.get("WG_URL", "https://api.whichgrocer.com/v2")
 OFF = os.environ.get("OFF_URL", "https://world.openfoodfacts.org/api/v2/product/")
 TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
+SINCE = None  # when this version first ran, in seconds
 LOCK = threading.RLock()
 STATUS = {"loading": False, "error": None, "ha_error": None, "ha_at": None}
 SYNC = threading.Event()
@@ -204,7 +205,7 @@ def everything():
         plans = plan(rows, shops)
         meta = {r["store"]: dict(r) for r in cat.execute("SELECT * FROM meta")} if cat else {}
         last = db.execute("SELECT log.*, items.name FROM log JOIN items ON items.id=log.item_id WHERE undone=0 ORDER BY log.id DESC LIMIT 1").fetchone()
-        return {"version": VERSION, "items": items, "list": rows, "plans": plans, "shops": shops, "meta": meta, "status": STATUS,
+        return {"version": VERSION, "since": SINCE, "items": items, "list": rows, "plans": plans, "shops": shops, "meta": meta, "status": STATUS,
                 "key": bool(options().get("whichgrocer_api_key")), "credits": setting(db, "credits"), "live_at": setting(db, "live_at"),
                 "ha": {"on": bool(TOKEN), "lists": setting(db, "ha_lists", {})}, "last": dict(last) if last else None, "today": today()}
     finally:
@@ -847,8 +848,29 @@ class Web(BaseHTTPRequestHandler):
         self.handle_any(body)
 
 
+def first_run():
+    """When this version first ran here: kept in a file, so a restart doesn't change it."""
+    path = os.path.join(DATA, "version.json")
+    try:
+        with open(path) as f:
+            seen = json.load(f)
+        if seen["version"] == VERSION:
+            return float(seen["since"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    now = time.time()
+    try:
+        with open(path, "w") as f:
+            json.dump({"version": VERSION, "since": now}, f)
+    except OSError as e:
+        print("Version file:", repr(e), flush=True)
+    return now
+
+
 def main():
+    global SINCE
     os.makedirs(DATA, exist_ok=True)
+    SINCE = first_run()
     db = app()
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
